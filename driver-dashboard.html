@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة السائق — دروب المستقبل</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+<style>
+  :root{
+    --ink:#0B1F3A; --ink-deep:#071527; --amber:#F2A93B; --amber-deep:#D98F1E;
+    --muted:#5C6B7A; --line:rgba(255,255,255,0.14);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:'IBM Plex Sans Arabic', sans-serif;
+    background:linear-gradient(180deg, var(--ink) 0%, var(--ink-deep) 100%);
+    color:#fff; min-height:100vh; padding:20px 16px 60px;
+  }
+  .topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; max-width:640px; margin-inline:auto;}
+  h1{font-family:'Cairo'; font-weight:900; font-size:20px;}
+  .logout-btn{
+    background:rgba(255,255,255,0.08); border:1px solid var(--line); color:#fff;
+    padding:8px 14px; border-radius:10px; font-size:13px; cursor:pointer;
+  }
+  .card{
+    max-width:640px; margin:0 auto 20px; background:rgba(255,255,255,0.04);
+    border:1px solid var(--line); border-radius:18px; padding:22px;
+  }
+  .card h2{font-family:'Cairo'; font-weight:800; font-size:16px; margin-bottom:16px;}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  label{display:block; font-size:12.5px; color:rgba(255,255,255,0.6); margin-bottom:5px; margin-top:12px;}
+  input, select{
+    width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line);
+    background:rgba(255,255,255,0.06); color:#fff; font-family:inherit; font-size:14px;
+  }
+  input::placeholder{color:rgba(255,255,255,0.3);}
+  .submit-btn{
+    width:100%; margin-top:18px; padding:13px; border:none; border-radius:11px;
+    background:var(--amber); color:var(--ink-deep); font-family:'Cairo'; font-weight:800; font-size:14.5px;
+    cursor:pointer;
+  }
+  .submit-btn:hover{background:var(--amber-deep);}
+  .submit-btn:disabled{opacity:.6;}
+  .msg{margin-top:14px; padding:10px 12px; border-radius:9px; font-size:13px; text-align:center; display:none;}
+  .msg.error{background:rgba(220,60,60,0.15); color:#ff9d9d; display:block;}
+  .msg.success{background:rgba(60,180,120,0.15); color:#8fe8bd; display:block;}
+
+  .trip-item{
+    background:rgba(255,255,255,0.05); border:1px solid var(--line); border-radius:12px;
+    padding:14px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .trip-info{font-size:13.5px; line-height:1.7;}
+  .trip-route{font-weight:700; font-family:'Cairo';}
+  .trip-meta{color:rgba(255,255,255,0.55); font-size:12px;}
+  .delete-btn{
+    background:rgba(220,60,60,0.15); color:#ff9d9d; border:none; border-radius:8px;
+    padding:8px 12px; font-size:12px; cursor:pointer; flex-shrink:0;
+  }
+  .empty-note{color:rgba(255,255,255,0.4); font-size:13px; text-align:center; padding:20px 0;}
+  .loading{text-align:center; padding:40px; color:rgba(255,255,255,0.5);}
+</style>
+</head>
+<body>
+
+<div id="loadingScreen" class="loading">جاري التحقق من الحساب...</div>
+
+<div id="dashboard" style="display:none;">
+  <div class="topbar">
+    <h1>لوحة السائق 🚌</h1>
+    <button class="logout-btn" id="logoutBtn">تسجيل الخروج</button>
+  </div>
+
+  <div class="card">
+    <h2>إضافة رحلة جديدة</h2>
+    <form id="tripForm">
+      <div class="row2">
+        <div>
+          <label>من</label>
+          <input type="text" id="fromCity" placeholder="مثال: طرابلس" required>
+        </div>
+        <div>
+          <label>إلى</label>
+          <input type="text" id="toCity" placeholder="مثال: بنغازي" required>
+        </div>
+      </div>
+      <div class="row2">
+        <div>
+          <label>الوقت</label>
+          <input type="text" id="tripTime" placeholder="مثال: 09:30 ص" required>
+        </div>
+        <div>
+          <label>السعر (د.ل)</label>
+          <input type="number" id="price" placeholder="60" required>
+        </div>
+      </div>
+      <label>اسم الشركة</label>
+      <input type="text" id="company" placeholder="مثال: شركة الصداقة" required>
+      <label>عدد المقاعد المتاحة</label>
+      <input type="number" id="seats" placeholder="12">
+      <button type="submit" class="submit-btn" id="submitBtn">إضافة الرحلة</button>
+      <div class="msg" id="msgBox"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>رحلاتي</h2>
+    <div id="tripsList"><div class="empty-note">جاري التحميل...</div></div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = 'https://omvwledidqztdgehkbfq.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_wRtmaaLg4hAxUc1M1V_FCQ_Z8ngXHHD';
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let currentUser = null;
+
+  async function init() {
+    if (typeof window.supabase === 'undefined') {
+      document.getElementById('loadingScreen').textContent = 'تعذر الاتصال بالخادم. تأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.';
+      return;
+    }
+    let session;
+    try {
+      const result = await supabaseClient.auth.getSession();
+      session = result.data.session;
+    } catch (err) {
+      document.getElementById('loadingScreen').textContent = 'تعذر الاتصال بالخادم. تأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.';
+      return;
+    }
+    if (!session) {
+      window.location.href = 'login.html';
+      return;
+    }
+    currentUser = session.user;
+
+    // تأكد إنه سائق فعلاً
+    const { data: profile, error } = await supabaseClient
+      .from('profiles')
+      .select('role, full_name')
+      .eq('id', currentUser.id)
+      .single();
+
+    if (error || !profile || profile.role !== 'driver') {
+      alert('هذه الصفحة خاصة بالسائقين فقط');
+      window.location.href = 'login.html';
+      return;
+    }
+
+    document.getElementById('loadingScreen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    loadMyTrips();
+  }
+
+  async function loadMyTrips() {
+    const { data: trips, error } = await supabaseClient
+      .from('trips')
+      .select('*')
+      .eq('driver_id', currentUser.id)
+      .order('created_at', { ascending: false });
+
+    const list = document.getElementById('tripsList');
+    if (error || !trips || trips.length === 0) {
+      list.innerHTML = '<div class="empty-note">لا توجد رحلات مضافة بعد</div>';
+      return;
+    }
+
+    list.innerHTML = trips.map(t => `
+      <div class="trip-item">
+        <div class="trip-info">
+          <div class="trip-route">${t.from_city} → ${t.to_city}</div>
+          <div class="trip-meta">🕐 ${t.trip_time || ''} · ${t.price} د.ل · ${t.company || ''}</div>
+        </div>
+        <button class="delete-btn" onclick="deleteTrip(${t.id})">حذف</button>
+      </div>
+    `).join('');
+  }
+
+  async function deleteTrip(id) {
+    if (!confirm('متأكد تبي تحذف هذي الرحلة؟')) return;
+    await supabaseClient.from('trips').delete().eq('id', id);
+    loadMyTrips();
+  }
+  window.deleteTrip = deleteTrip;
+
+  document.getElementById('tripForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('submitBtn');
+    const msgBox = document.getElementById('msgBox');
+    submitBtn.disabled = true;
+    msgBox.className = 'msg';
+
+    const payload = {
+      driver_id: currentUser.id,
+      from_city: document.getElementById('fromCity').value.trim(),
+      to_city: document.getElementById('toCity').value.trim(),
+      trip_time: document.getElementById('tripTime').value.trim(),
+      price: parseFloat(document.getElementById('price').value),
+      company: document.getElementById('company').value.trim(),
+      seats_available: parseInt(document.getElementById('seats').value) || 0
+    };
+
+    const { error } = await supabaseClient.from('trips').insert(payload);
+
+    if (error) {
+      msgBox.textContent = 'حدث خطأ: ' + error.message;
+      msgBox.className = 'msg error';
+    } else {
+      msgBox.textContent = 'تمت إضافة الرحلة بنجاح!';
+      msgBox.className = 'msg success';
+      document.getElementById('tripForm').reset();
+      loadMyTrips();
+    }
+    submitBtn.disabled = false;
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', async () => {
+    await supabaseClient.auth.signOut();
+    window.location.href = 'login.html';
+  });
+
+  init();
+</script>
+
+</body>
+</html>
