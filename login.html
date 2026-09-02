@@ -203,20 +203,18 @@
           submitBtn.disabled = false;
           return;
         }
-
-        const { data, error } = await supabaseClient.auth.signUp({ email, password });
+const { data, error } = await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              role: currentRole,
+              full_name: fullName,
+              phone: phone || null
+            }
+          }
+        });
         if (error) throw error;
-
-        // إنشاء الملف الشخصي بجدول profiles
-        if (data.user) {
-          const { error: profileError } = await supabaseClient.from('profiles').insert({
-            id: data.user.id,
-            role: currentRole,
-            full_name: fullName,
-            phone: phone || null
-          });
-          if (profileError) throw profileError;
-        }
 
         showMessage('تم إنشاء الحساب بنجاح! تحقق من بريدك الإلكتروني للتفعيل، ثم سجّل دخولك.', 'success');
         modeButtons[0].click(); // رجوع لوضع تسجيل الدخول
