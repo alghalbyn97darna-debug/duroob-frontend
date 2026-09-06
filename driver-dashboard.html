@@ -114,21 +114,16 @@
 <script>
   const SUPABASE_URL = 'https://omvwledidqztdgehkbfq.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_wRtmaaLg4hAxUc1M1V_FCQ_Z8ngXHHD';
-  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
+  let supabaseClient;
   let currentUser = null;
 
   async function init() {
-    if (typeof window.supabase === 'undefined') {
-      document.getElementById('loadingScreen').textContent = 'تعذر الاتصال بالخادم. تأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.';
-      return;
-    }
     let session;
     try {
       const result = await supabaseClient.auth.getSession();
       session = result.data.session;
     } catch (err) {
-      document.getElementById('loadingScreen').textContent = 'تعذر الاتصال بالخادم. تأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.';
+      document.getElementById('loadingScreen').textContent = 'تعذر الاتصال بالخادم: ' + err.message;
       return;
     }
     if (!session) {
@@ -145,8 +140,8 @@
       .single();
 
     if (error || !profile || profile.role !== 'driver') {
-      alert('هذه الصفحة خاصة بالسائقين فقط');
-      window.location.href = 'login.html';
+      document.getElementById('loadingScreen').textContent = 'هذه الصفحة خاصة بالسائقين فقط. جاري التحويل...';
+      setTimeout(() => { window.location.href = 'login.html'; }, 1500);
       return;
     }
 
@@ -222,7 +217,10 @@
     window.location.href = 'login.html';
   });
 
-  init();
+  window.addEventListener('DOMContentLoaded', () => {
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    init();
+  });
 </script>
 
 </body>
